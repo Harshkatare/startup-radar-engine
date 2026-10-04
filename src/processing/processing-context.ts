@@ -1,7 +1,7 @@
 import type { Event } from '../types'
 import type { EventSource } from '../types'
 import type { ProcessingStatistics } from './processing-statistics'
-import type { ClassificationResult } from './classification/classification-result'
+import type { ClassificationResult, EventClassification } from './classification/classification-result'
 import type { AggregationResult } from './aggregation/aggregation-result'
 import type { ScoreResult } from './scoring/score-result'
 import type { TopicResult } from './topics/topic-result'
@@ -13,6 +13,9 @@ export interface ProcessingContext {
   source: EventSource
   startedAt: Date
   statistics: ProcessingStatistics
+  /** Event-level classifications (canonical source of truth) */
+  classifications?: EventClassification[]
+  /** Derived aggregate of all event-level classifications (ADR-012 backwards compatibility) */
   classification: ClassificationResult
   aggregation: AggregationResult
   score: ScoreResult

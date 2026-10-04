@@ -25,6 +25,7 @@ export class ProcessingService {
       source: EventSource.GITHUB,
       startedAt: new Date(),
       statistics: createProcessingStatistics(),
+      classifications: [],
       classification: createClassificationResult(),
       aggregation: createAggregationResult(),
       score: createScoreResult(),
