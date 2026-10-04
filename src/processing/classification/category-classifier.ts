@@ -1,5 +1,7 @@
 import type { Classifier } from '../../interfaces'
 import type { ProcessingContext } from '../processing-context'
+import type { EventClassification } from './classification-result'
+import { createClassificationResult } from './classification-result'
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
   AI: ['ai', 'artificial intelligence', 'machine learning', 'deep learning', 'nlp', 'llm', 'chatbot', 'gpt', 'neural', 'computer vision', 'transformer', 'language model', 'rag'],
@@ -18,24 +20,46 @@ function textContainsKeyword(text: string, keyword: string): boolean {
 
 export class CategoryClassifier implements Classifier {
   async classify(context: ProcessingContext): Promise<ProcessingContext> {
-    const matched = new Set<string>()
+    const existingMap = new Map<string, EventClassification>(
+      (context.classifications ?? []).map((c) => [c.eventId, c]),
+    )
 
-    for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
-      for (const event of context.events) {
-        const haystack = `${event.title} ${event.content}`.toLowerCase()
-        const found = keywords.some((kw) => haystack.includes(kw))
-        if (found) {
-          matched.add(category)
-          break
+    const updatedClassifications: EventClassification[] = context.events.map((event) => {
+      const existing = existingMap.get(event.id) ?? {
+        eventId: event.id,
+        categories: [],
+        technologies: [],
+        keywords: [],
+      }
+
+      const matched: string[] = []
+      const haystack = `${event.title} ${event.content}`.toLowerCase()
+
+      for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+        if (keywords.some((kw) => textContainsKeyword(haystack, kw))) {
+          matched.push(category)
         }
       }
-    }
+
+      matched.sort()
+
+      return {
+        ...existing,
+        categories: matched,
+      }
+    })
+
+    const existingGlobal = context.classification ?? createClassificationResult()
+    const globalCategories = Array.from(
+      new Set(updatedClassifications.flatMap((c) => c.categories)),
+    ).sort()
 
     return {
       ...context,
+      classifications: updatedClassifications,
       classification: {
-        ...context.classification,
-        categories: Array.from(matched),
+        ...existingGlobal,
+        categories: globalCategories,
       },
     }
   }

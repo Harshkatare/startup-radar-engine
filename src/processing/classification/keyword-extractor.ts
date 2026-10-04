@@ -15,6 +15,9 @@ const STOP_WORDS = new Set([
   'here', 'there', 'need', 'like', 'make', 'made', 'way', 'back',
 ])
 
+import type { EventClassification } from './classification-result'
+import { createClassificationResult } from './classification-result'
+
 function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -25,23 +28,47 @@ function tokenize(text: string): string[] {
 
 export class KeywordExtractor implements Classifier {
   async classify(context: ProcessingContext): Promise<ProcessingContext> {
-    const unique = new Set<string>()
+    const existingMap = new Map<string, EventClassification>(
+      (context.classifications ?? []).map((c) => [c.eventId, c]),
+    )
 
-    for (const event of context.events) {
+    const updatedClassifications: EventClassification[] = context.events.map((event) => {
+      const existing = existingMap.get(event.id) ?? {
+        eventId: event.id,
+        categories: [],
+        technologies: [],
+        keywords: [],
+      }
+
       const raw = `${event.title} ${event.content}`
       const tokens = tokenize(raw)
+      const eventKeywords = new Set<string>()
+
       for (const token of tokens) {
         if (token.length >= 3 && !STOP_WORDS.has(token)) {
-          unique.add(token)
+          eventKeywords.add(token)
         }
       }
-    }
+
+      const keywords = Array.from(eventKeywords).sort()
+
+      return {
+        ...existing,
+        keywords,
+      }
+    })
+
+    const existingGlobal = context.classification ?? createClassificationResult()
+    const globalKeywords = Array.from(
+      new Set(updatedClassifications.flatMap((c) => c.keywords)),
+    ).sort()
 
     return {
       ...context,
+      classifications: updatedClassifications,
       classification: {
-        ...context.classification,
-        keywords: Array.from(unique).sort(),
+        ...existingGlobal,
+        keywords: globalKeywords,
       },
     }
   }

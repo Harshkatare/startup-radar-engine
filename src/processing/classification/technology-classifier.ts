@@ -1,5 +1,7 @@
 import type { Classifier } from '../../interfaces'
 import type { ProcessingContext } from '../processing-context'
+import type { EventClassification } from './classification-result'
+import { createClassificationResult } from './classification-result'
 
 const TECHNOLOGY_KEYWORDS: Record<string, string[]> = {
   React: ['react', 'reactjs', 'react.js'],
@@ -23,9 +25,19 @@ function textContainsTechnology(text: string, keywords: string[]): boolean {
 
 export class TechnologyClassifier implements Classifier {
   async classify(context: ProcessingContext): Promise<ProcessingContext> {
-    const matched = new Set<string>()
+    const existingMap = new Map<string, EventClassification>(
+      (context.classifications ?? []).map((c) => [c.eventId, c]),
+    )
 
-    for (const event of context.events) {
+    const updatedClassifications: EventClassification[] = context.events.map((event) => {
+      const existing = existingMap.get(event.id) ?? {
+        eventId: event.id,
+        categories: [],
+        technologies: [],
+        keywords: [],
+      }
+
+      const matched = new Set<string>()
       const haystack = `${event.title} ${event.content}`.toLowerCase()
 
       for (const [tech, keywords] of Object.entries(TECHNOLOGY_KEYWORDS)) {
@@ -33,13 +45,26 @@ export class TechnologyClassifier implements Classifier {
           matched.add(tech)
         }
       }
-    }
+
+      const technologies = Array.from(matched).sort()
+
+      return {
+        ...existing,
+        technologies,
+      }
+    })
+
+    const existingGlobal = context.classification ?? createClassificationResult()
+    const globalTechnologies = Array.from(
+      new Set(updatedClassifications.flatMap((c) => c.technologies)),
+    ).sort()
 
     return {
       ...context,
+      classifications: updatedClassifications,
       classification: {
-        ...context.classification,
-        technologies: Array.from(matched),
+        ...existingGlobal,
+        technologies: globalTechnologies,
       },
     }
   }
