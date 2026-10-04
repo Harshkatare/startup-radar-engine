@@ -8,4 +8,5 @@ eng/
 AGENTS.md
 .env
 .env.*
-.env.local
+.env.local
+planning/
