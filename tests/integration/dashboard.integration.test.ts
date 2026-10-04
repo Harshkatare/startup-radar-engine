@@ -90,6 +90,22 @@ describe('Dashboard Integration', () => {
     }
   })
 
+  it('excludes __global__ from category distribution and counts real events accurately', () => {
+    const dist = dashboardService.getCategoryDistribution()
+    const globalCountRow = client.queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM categories WHERE event_id = '__global__'",
+    )
+    const realCountRow = client.queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM categories WHERE event_id != '__global__'",
+    )
+
+    const totalDistCount = dist.reduce((acc, item) => acc + item.count, 0)
+
+    expect(globalCountRow!.count).toBeGreaterThan(0)
+    expect(totalDistCount).toBe(realCountRow!.count)
+    expect(totalDistCount).toBeLessThan(realCountRow!.count + globalCountRow!.count)
+  })
+
   it('returns technology distribution', () => {
     const dist = dashboardService.getTechnologyDistribution()
     expect(dist.length).toBeGreaterThan(0)
@@ -97,6 +113,22 @@ describe('Dashboard Integration', () => {
       expect(item.name).toBeTruthy()
       expect(item.count).toBeGreaterThan(0)
     }
+  })
+
+  it('excludes __global__ from technology distribution and counts real events accurately', () => {
+    const dist = dashboardService.getTechnologyDistribution()
+    const globalCountRow = client.queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM technologies WHERE event_id = '__global__'",
+    )
+    const realCountRow = client.queryOne<{ count: number }>(
+      "SELECT COUNT(*) AS count FROM technologies WHERE event_id != '__global__'",
+    )
+
+    const totalDistCount = dist.reduce((acc, item) => acc + item.count, 0)
+
+    expect(globalCountRow!.count).toBeGreaterThan(0)
+    expect(totalDistCount).toBe(realCountRow!.count)
+    expect(totalDistCount).toBeLessThan(realCountRow!.count + globalCountRow!.count)
   })
 
   it('returns top startups with default limit', () => {

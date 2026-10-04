@@ -67,13 +67,13 @@ export class DashboardService {
 
   getCategoryDistribution(): DashboardDistribution[] {
     return this.getDistribution(
-      'SELECT category AS name, COUNT(*) AS count FROM categories GROUP BY category ORDER BY count DESC',
+      "SELECT category AS name, COUNT(*) AS count FROM categories WHERE event_id != '__global__' GROUP BY category ORDER BY count DESC",
     )
   }
 
   getTechnologyDistribution(): DashboardDistribution[] {
     return this.getDistribution(
-      'SELECT technology AS name, COUNT(*) AS count FROM technologies GROUP BY technology ORDER BY count DESC',
+      "SELECT technology AS name, COUNT(*) AS count FROM technologies WHERE event_id != '__global__' GROUP BY technology ORDER BY count DESC",
     )
   }
 
