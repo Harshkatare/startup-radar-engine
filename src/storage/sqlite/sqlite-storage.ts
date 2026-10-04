@@ -1,5 +1,8 @@
 import type { Event } from '../../types'
-import type { ClassificationResult } from '../../processing/classification/classification-result'
+import type {
+  ClassificationResult,
+  EventClassification,
+} from '../../processing/classification/classification-result'
 import type { AggregationResult } from '../../processing/aggregation/aggregation-result'
 import type { ScoreResult } from '../../processing/scoring/score-result'
 import type { EventRepository, Persister } from '../../interfaces'
@@ -81,6 +84,13 @@ export class SQLiteStorage implements EventRepository, Persister {
         )
       }
 
+      // Persist event-level classifications
+      if (context.classifications && context.classifications.length > 0) {
+        for (const ec of context.classifications) {
+          this.saveClassification(ec.eventId, ec)
+        }
+      }
+
       this.client.execute(
         `INSERT OR IGNORE INTO events (id, source, external_id, title, content, metadata, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -149,7 +159,10 @@ export class SQLiteStorage implements EventRepository, Persister {
     this.client.execute('DELETE FROM events')
   }
 
-  saveClassification(eventId: string, classification: ClassificationResult): void {
+  saveClassification(
+    eventId: string,
+    classification: ClassificationResult | EventClassification,
+  ): void {
     this.client.execute('DELETE FROM categories WHERE event_id = ?', [eventId])
     for (const cat of classification.categories) {
       this.client.execute('INSERT INTO categories (event_id, category) VALUES (?, ?)', [eventId, cat])

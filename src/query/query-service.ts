@@ -56,13 +56,13 @@ function buildJoins(query: StartupQuery): string {
   const parts: string[] = []
 
   if (query.categories && query.categories.length > 0) {
-    parts.push('INNER JOIN categories c ON c.event_id = e.id')
+    parts.push("INNER JOIN categories c ON c.event_id = e.id AND c.event_id != '__global__'")
   }
   if (query.technologies && query.technologies.length > 0) {
-    parts.push('INNER JOIN technologies t ON t.event_id = e.id')
+    parts.push("INNER JOIN technologies t ON t.event_id = e.id AND t.event_id != '__global__'")
   }
   if (query.keywords && query.keywords.length > 0) {
-    parts.push('INNER JOIN keywords k ON k.event_id = e.id')
+    parts.push("INNER JOIN keywords k ON k.event_id = e.id AND k.event_id != '__global__'")
   }
 
   return parts.length > 0 ? ' ' + parts.join(' ') : ''
