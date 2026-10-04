@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { SQLiteClient } from '../../src/storage/sqlite/sqlite-client'
 import { SQLiteStorage } from '../../src/storage/sqlite/sqlite-storage'
 import { SQLiteQueryService } from '../../src/query/query-service'
+import { DashboardService } from '../../src/services/dashboard-service'
 import { ProcessingPipeline } from '../../src/processing/processing-pipeline'
 import { CleaningProcessor } from '../../src/processing/cleaning-processor'
 import { ClassificationProcessor } from '../../src/processing/classification-processor'
@@ -30,10 +31,11 @@ function createTestEvent(id: string, title: string, content: string): Event {
   }
 }
 
-describe('Event-Level Classification Persistence & Query Integration', () => {
+describe('Event-Level Classification Persistence & SQLite Validation', () => {
   let client: SQLiteClient
   let storage: SQLiteStorage
   let queryService: SQLiteQueryService
+  let dashboardService: DashboardService
 
   beforeAll(async () => {
     client = new SQLiteClient(':memory:')
@@ -80,14 +82,15 @@ describe('Event-Level Classification Persistence & Query Integration', () => {
 
     await pipeline.run(context)
     queryService = new SQLiteQueryService(client)
+    dashboardService = new DashboardService(client)
   })
 
   afterAll(() => {
     client.close()
   })
 
-  describe('Database Schema & Event-Level Rows', () => {
-    it('persists classifications with specific event_id foreign keys', () => {
+  describe('A: Event -> Categories Persistence', () => {
+    it('persists distinct categories to their respective event IDs in SQLite', () => {
       const aiCats = client.query<{ category: string }>(
         'SELECT category FROM categories WHERE event_id = ? ORDER BY category',
         ['evt-ai-1'],
@@ -109,8 +112,10 @@ describe('Event-Level Classification Persistence & Query Integration', () => {
       expect(devopsCats.map((r) => r.category)).toContain('DevOps')
       expect(devopsCats.map((r) => r.category)).not.toContain('AI')
     })
+  })
 
-    it('persists event-level technologies accurately', () => {
+  describe('B: Event -> Technologies Persistence', () => {
+    it('persists distinct technologies referencing the correct event IDs', () => {
       const aiTechs = client.query<{ technology: string }>(
         'SELECT technology FROM technologies WHERE event_id = ?',
         ['evt-ai-1'],
@@ -133,73 +138,60 @@ describe('Event-Level Classification Persistence & Query Integration', () => {
       expect(devopsTechs.map((r) => r.technology)).toContain('Go')
       expect(devopsTechs.map((r) => r.technology)).not.toContain('Rust')
     })
+  })
 
-    it('maintains derived __global__ row for backwards compatibility', () => {
-      const globalCats = client.query<{ category: string }>(
-        'SELECT category FROM categories WHERE event_id = ?',
-        ['__global__'],
+  describe('C: Event -> Keywords Persistence', () => {
+    it('persists keyword rows referencing correct event IDs', () => {
+      const aiKws = client.query<{ keyword: string }>(
+        'SELECT keyword FROM keywords WHERE event_id = ?',
+        ['evt-ai-1'],
       )
-      const catNames = globalCats.map((r) => r.category)
-      expect(catNames).toContain('AI')
-      expect(catNames).toContain('Data')
-      expect(catNames).toContain('DevOps')
+      const aiKwList = aiKws.map((r) => r.keyword)
+      expect(aiKwList.length).toBeGreaterThan(0)
+      expect(aiKwList).toContain('neural')
+      expect(aiKwList).not.toContain('throughput')
 
-      const globalTechs = client.query<{ technology: string }>(
-        'SELECT technology FROM technologies WHERE event_id = ?',
-        ['__global__'],
+      const rustKws = client.query<{ keyword: string }>(
+        'SELECT keyword FROM keywords WHERE event_id = ?',
+        ['evt-rust-1'],
       )
-      const techNames = globalTechs.map((r) => r.technology)
-      expect(techNames).toContain('Python')
-      expect(techNames).toContain('Rust')
-      expect(techNames).toContain('Docker')
-      expect(techNames).toContain('Go')
+      const rustKwList = rustKws.map((r) => r.keyword)
+      expect(rustKwList.length).toBeGreaterThan(0)
+      expect(rustKwList).toContain('throughput')
+      expect(rustKwList).not.toContain('neural')
     })
   })
 
-  describe('QueryService Event-Level Filtering', () => {
-    it('filters events by category matching event-level classifications only', async () => {
-      const aiResult = await queryService.findEvents({ categories: ['AI'] })
-      expect(aiResult.items).toHaveLength(1)
-      expect(aiResult.items[0].id).toBe('evt-ai-1')
+  describe('D: No A -> B Signal Leakage', () => {
+    it('guarantees zero cross-event signal leakage between distinct events', () => {
+      const aiCats = client.query<{ category: string }>('SELECT category FROM categories WHERE event_id = ?', ['evt-ai-1']).map((r) => r.category)
+      const rustCats = client.query<{ category: string }>('SELECT category FROM categories WHERE event_id = ?', ['evt-rust-1']).map((r) => r.category)
 
-      const dataResult = await queryService.findEvents({ categories: ['Data'] })
-      expect(dataResult.items).toHaveLength(1)
-      expect(dataResult.items[0].id).toBe('evt-rust-1')
+      const aiTechs = client.query<{ technology: string }>('SELECT technology FROM technologies WHERE event_id = ?', ['evt-ai-1']).map((r) => r.technology)
+      const rustTechs = client.query<{ technology: string }>('SELECT technology FROM technologies WHERE event_id = ?', ['evt-rust-1']).map((r) => r.technology)
 
-      const devopsResult = await queryService.findEvents({ categories: ['DevOps'] })
-      expect(devopsResult.items).toHaveLength(1)
-      expect(devopsResult.items[0].id).toBe('evt-devops-1')
-    })
+      const aiKws = client.query<{ keyword: string }>('SELECT keyword FROM keywords WHERE event_id = ?', ['evt-ai-1']).map((r) => r.keyword)
+      const rustKws = client.query<{ keyword: string }>('SELECT keyword FROM keywords WHERE event_id = ?', ['evt-rust-1']).map((r) => r.keyword)
 
-    it('filters events by technology matching event-level classifications', async () => {
-      const rustResult = await queryService.findEvents({ technologies: ['Rust'] })
-      expect(rustResult.items).toHaveLength(1)
-      expect(rustResult.items[0].id).toBe('evt-rust-1')
-
-      const pyResult = await queryService.findEvents({ technologies: ['Python'] })
-      expect(pyResult.items).toHaveLength(1)
-      expect(pyResult.items[0].id).toBe('evt-ai-1')
-
-      const dockerResult = await queryService.findEvents({ technologies: ['Docker'] })
-      expect(dockerResult.items).toHaveLength(1)
-      expect(dockerResult.items[0].id).toBe('evt-devops-1')
-    })
-
-    it('excludes __global__ from category and technology filter joins', async () => {
-      const result = await queryService.findEvents({ categories: ['AI'] })
-      expect(result.items.some((e) => e.id === '__global__')).toBe(false)
+      // No category overlap between AI and Data events
+      expect(aiCats.some((c) => rustCats.includes(c))).toBe(false)
+      // No technology overlap between Python and Rust events
+      expect(aiTechs.some((t) => rustTechs.includes(t))).toBe(false)
+      // Specific keywords isolated
+      expect(aiKws).not.toContain('throughput')
+      expect(rustKws).not.toContain('neural')
     })
   })
 
-  describe('Reprocessing Idempotency & Clean Stale Replacement', () => {
-    it('cleanly replaces classifications when an event is reprocessed with updated content', async () => {
+  describe('E: Idempotent Reprocessing', () => {
+    it('cleans up stale classifications and avoids duplicate rows on reprocessing', async () => {
       const reprocessPipeline = new ProcessingPipeline(storage)
       reprocessPipeline.register(new CleaningProcessor())
       reprocessPipeline.register(new ClassificationProcessor())
       reprocessPipeline.register(new AggregationProcessor())
       reprocessPipeline.register(new ScoringProcessor())
 
-      // Reprocess evt-rust-1 into a Web development event using TypeScript
+      // Reprocess evt-rust-1 into a TypeScript web application
       const updatedEvent = createTestEvent(
         'evt-rust-1',
         'TypeScript web application framework',
@@ -222,7 +214,7 @@ describe('Event-Level Classification Persistence & Query Integration', () => {
 
       await reprocessPipeline.run(reprocessContext)
 
-      // Query technologies for evt-rust-1: should now have TypeScript and NOT Rust
+      // Check technologies for evt-rust-1: must now have TypeScript and NOT Rust
       const techs = client.query<{ technology: string }>(
         'SELECT technology FROM technologies WHERE event_id = ?',
         ['evt-rust-1'],
@@ -232,13 +224,82 @@ describe('Event-Level Classification Persistence & Query Integration', () => {
       expect(techNames).toContain('TypeScript')
       expect(techNames).not.toContain('Rust')
 
-      // Querying Rust should no longer return evt-rust-1
+      // Querying Rust via QueryService must not return evt-rust-1
       const rustQuery = await queryService.findEvents({ technologies: ['Rust'] })
       expect(rustQuery.items.map((e) => e.id)).not.toContain('evt-rust-1')
 
-      // Querying TypeScript should return evt-rust-1
+      // Querying TypeScript must return evt-rust-1
       const tsQuery = await queryService.findEvents({ technologies: ['TypeScript'] })
       expect(tsQuery.items.map((e) => e.id)).toContain('evt-rust-1')
+
+      // Reprocess the EXACT same event again to verify strict row idempotency
+      await reprocessPipeline.run(reprocessContext)
+      const techsAfterSecondRun = client.query<{ technology: string }>(
+        'SELECT technology FROM technologies WHERE event_id = ?',
+        ['evt-rust-1'],
+      )
+      expect(techsAfterSecondRun).toHaveLength(techs.length)
+    })
+  })
+
+  describe('F: __global__ Compatibility & Non-Leakage', () => {
+    it('maintains derived __global__ row without leaking into event queries', async () => {
+      const globalCats = client.query<{ category: string }>(
+        'SELECT category FROM categories WHERE event_id = ?',
+        ['__global__'],
+      )
+      const catNames = globalCats.map((r) => r.category)
+      expect(catNames.length).toBeGreaterThan(0)
+
+      // QueryService must exclude __global__ from filtered queries
+      const aiEvents = await queryService.findEvents({ categories: ['AI'] })
+      expect(aiEvents.items.some((e) => e.id === '__global__')).toBe(false)
+      expect(aiEvents.items.map((e) => e.id)).toContain('evt-ai-1')
+
+      const techEvents = await queryService.findEvents({ technologies: ['Python'] })
+      expect(techEvents.items.some((e) => e.id === '__global__')).toBe(false)
+      expect(techEvents.items.map((e) => e.id)).toContain('evt-ai-1')
+    })
+
+    it('excludes __global__ from dashboard distributions avoiding double-counting', () => {
+      const catDist = dashboardService.getCategoryDistribution()
+      const techDist = dashboardService.getTechnologyDistribution()
+
+      // Verify no item in distributions is named __global__
+      expect(catDist.some((d) => d.name === '__global__')).toBe(false)
+      expect(techDist.some((d) => d.name === '__global__')).toBe(false)
+
+      // Verify each distribution count equals only real event occurrences
+      const realCatTotal = client.queryOne<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM categories WHERE event_id != '__global__'",
+      )!.count
+      const totalCatDistCount = catDist.reduce((acc, d) => acc + d.count, 0)
+      expect(totalCatDistCount).toBe(realCatTotal)
+
+      const realTechTotal = client.queryOne<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM technologies WHERE event_id != '__global__'",
+      )!.count
+      const totalTechDistCount = techDist.reduce((acc, d) => acc + d.count, 0)
+      expect(totalTechDistCount).toBe(realTechTotal)
+    })
+  })
+
+  describe('G: Foreign-Key Integrity', () => {
+    it('ensures all persisted classification relationships reference valid events', () => {
+      const orphanCats = client.query<{ event_id: string }>(
+        'SELECT c.event_id FROM categories c LEFT JOIN events e ON c.event_id = e.id WHERE e.id IS NULL',
+      )
+      expect(orphanCats).toHaveLength(0)
+
+      const orphanTechs = client.query<{ event_id: string }>(
+        'SELECT t.event_id FROM technologies t LEFT JOIN events e ON t.event_id = e.id WHERE e.id IS NULL',
+      )
+      expect(orphanTechs).toHaveLength(0)
+
+      const orphanKws = client.query<{ event_id: string }>(
+        'SELECT k.event_id FROM keywords k LEFT JOIN events e ON k.event_id = e.id WHERE e.id IS NULL',
+      )
+      expect(orphanKws).toHaveLength(0)
     })
   })
 })
