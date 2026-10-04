@@ -5,9 +5,18 @@ export class CategoryAggregator implements Aggregator {
   async aggregate(context: ProcessingContext): Promise<ProcessingContext> {
     const counts: Record<string, number> = {}
 
-    for (const cat of context.classification.categories) {
-      if (cat.trim() === '') continue
-      counts[cat] = (counts[cat] ?? 0) + 1
+    if (context.classifications && context.classifications.length > 0) {
+      for (const ec of context.classifications) {
+        for (const cat of ec.categories) {
+          if (cat.trim() === '') continue
+          counts[cat] = (counts[cat] ?? 0) + 1
+        }
+      }
+    } else if (context.classification?.categories) {
+      for (const cat of context.classification.categories) {
+        if (cat.trim() === '') continue
+        counts[cat] = (counts[cat] ?? 0) + 1
+      }
     }
 
     return {

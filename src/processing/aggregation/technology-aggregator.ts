@@ -5,9 +5,18 @@ export class TechnologyAggregator implements Aggregator {
   async aggregate(context: ProcessingContext): Promise<ProcessingContext> {
     const counts: Record<string, number> = {}
 
-    for (const tech of context.classification.technologies) {
-      if (tech.trim() === '') continue
-      counts[tech] = (counts[tech] ?? 0) + 1
+    if (context.classifications && context.classifications.length > 0) {
+      for (const ec of context.classifications) {
+        for (const tech of ec.technologies) {
+          if (tech.trim() === '') continue
+          counts[tech] = (counts[tech] ?? 0) + 1
+        }
+      }
+    } else if (context.classification?.technologies) {
+      for (const tech of context.classification.technologies) {
+        if (tech.trim() === '') continue
+        counts[tech] = (counts[tech] ?? 0) + 1
+      }
     }
 
     return {

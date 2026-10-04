@@ -21,9 +21,18 @@ export class DeterministicTopicBuilder implements TopicBuilder {
 
   private generateTopics(context: ProcessingContext): Topic[] {
     const groups = new Map<string, TopicGroup>()
+    const classificationByEventId = new Map(
+      (context.classifications ?? []).map((c) => [c.eventId, c]),
+    )
 
     for (const event of context.events) {
-      const signals = this.matchSignals(event.title, event.content, context.classification)
+      const eventClassification = classificationByEventId.get(event.id) ?? {
+        categories: context.classification?.categories ?? [],
+        technologies: context.classification?.technologies ?? [],
+        keywords: context.classification?.keywords ?? [],
+      }
+
+      const signals = this.matchSignals(event.title, event.content, eventClassification)
       if (!signals) {
         continue
       }
@@ -63,7 +72,7 @@ export class DeterministicTopicBuilder implements TopicBuilder {
   private matchSignals(
     title: string,
     content: string,
-    classification: ProcessingContext['classification'],
+    classification: { categories: string[]; technologies: string[]; keywords: string[] },
   ): SignalGroup | null {
     const text = `${title} ${content}`.toLowerCase()
 
