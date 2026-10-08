@@ -9,7 +9,8 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:api": "vitest run tests/api",
-    "test:e2e": "vitest run tests/e2e"
+    "test:e2e": "vitest run tests/e2e",
+    "manual:github": "node dist/manual/manual-github-run.js"
   },
   "dependencies": {
     "better-sqlite3": "^13.0.3",
