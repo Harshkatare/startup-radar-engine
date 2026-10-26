@@ -2,11 +2,11 @@
 
 > **Early technology & AI opportunity radar for technical founders, indie hackers, and product teams.**
 >
-> An autonomous intelligence engine that tracks developer signals across GitHub, Reddit, and HackerNews, processes them through a deterministic pipeline to detect emerging technical momentum, and generates grounded market briefings via an AI analyst layer.
+> A deterministic intelligence engine that watches developer signals, surfaces technology shifts when they appear across its tracked sources, and attaches the underlying evidence plus a grounded AI explanation. Live source coverage is being expanded incrementally, starting with GitHub.
 
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.0.2-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/Tests-208%20passing-2ea44f?style=flat-square&logo=vitest&logoColor=white)]()
+[![Tests](https://img.shields.io/badge/Tests-236%20passing-2ea44f?style=flat-square&logo=vitest&logoColor=white)]()
 [![Architecture](https://img.shields.io/badge/Architecture-Deterministic%20%2B%20AI%20Analyst-6f42c1?style=flat-square)]()
 [![Storage](https://img.shields.io/badge/Storage-SQLite%20(WAL)-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 
@@ -22,10 +22,10 @@ The **AI Analyst** operates strictly as an explanation tier above the determinis
 
 ```mermaid
 flowchart TD
-    subgraph INGEST ["1. Ingestion Layer"]
-        GH["GitHub Collector"]
-        RD["Reddit Collector"]
-        HN["HackerNews Collector"]
+    subgraph INGEST ["1. Ingestion Layer (GitHub live; Reddit/HN planned)"]
+        GH["GitHub Collector (live via manual runner)"]
+        RD["Reddit Collector (planned)"]
+        HN["HackerNews Collector (planned)"]
     end
 
     subgraph ENGINE ["2. Deterministic Pipeline (ProcessingContext)"]
@@ -150,7 +150,7 @@ Endpoints for raw event filtering, batch pipeline control, and high-level distri
 | `GET` | `/dashboard/summary` | Global counts: total events, sources, categories, technologies, average score |
 | `GET` | `/dashboard/categories` | Event distribution breakdown across 8 classified categories |
 | `GET` | `/dashboard/technologies` | Event distribution breakdown across 12 tracked technologies |
-| `GET` | `/dashboard/top-startups` | Top scoring entities (`?limit=`, clamped 1–100) |
+| `GET` | `/dashboard/top-startups` | Most recent events by source timestamp, with their categories and technologies (`?limit=`, default 10, clamped 1–100). Legacy name; not scored. |
 
 ---
 
@@ -188,7 +188,7 @@ tests/
 The engine enforces automated test coverage across all layers with strict environment isolation:
 
 ```bash
-npm test                  # Run complete test suite (208 tests, 18 test files)
+npm test                  # Run complete test suite (236 tests, 22 test files)
 npm run test:unit         # Unit tests (builders, rankers, trend math, validation)
 npm run test:integration  # Integration tests (SQLite queries, persistence, transactions)
 npm run test:api          # API endpoint tests (Express controllers, parameter bounds)
