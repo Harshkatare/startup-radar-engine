@@ -107,6 +107,7 @@ Configuration is loaded automatically from environment variables or a local `.en
 | Variable | Required | Default | Description |
 |:---|:---:|:---|:---|
 | `PORT` | No | `3000` | HTTP server listening port |
+| `GITHUB_TOKEN` | No | *(None)* | GitHub token for live repository search via `npm run manual:github` |
 | `GROQ_API_KEY` | No | *(None)* | Groq API key for LLM-powered topic explanations |
 | `GROQ_MODEL` | No | `llama-3.3-70b-versatile` | Groq model identifier for AI Analyst |
 
@@ -165,6 +166,7 @@ src/
 ├── config/          Centralized configuration constants (scoring weights, trend windows, LLM)
 ├── controllers/     Thin HTTP controllers with strict parameter validation
 ├── interfaces/      Repository, pipeline, query service, and analyst domain contracts
+├── manual/          Isolated manual runner for live GitHub collection
 ├── middleware/      Not-found (404) and centralized error-handling (500) middleware
 ├── processing/      Deterministic pipeline stages: clean, classify, aggregate, score, topics, trends, rank
 ├── query/           Parameterized read-only query services (SQLiteQueryService, SQLiteTopicQueryService)
@@ -175,6 +177,7 @@ src/
 └── types/           Core domain models, schemas, and enum definitions
 
 tests/
+├── fixtures/        JSON test fixtures (sample events and GitHub search payload)
 ├── unit/            Deterministic unit tests (algorithms, scoring, rankers, validator)
 ├── integration/     Database integration tests with isolated in-memory SQLite instances
 ├── api/             Full HTTP route and supertest integration tests
@@ -221,8 +224,8 @@ npm run build             # Clean compilation into dist/
 
 To maintain engineering transparency, the following areas represent current architectural boundaries:
 
-* **Collectors return mock signals:** Live external HTTP fetching from GitHub/Reddit/HackerNews APIs is scheduled for Milestone 5 (`v1.0.0`).
-* **Global Classification Vocabulary:** Classification runs against the contextual batch vocabulary (`__global__`) rather than per-event NLP tagging.
+* **Default collectors unwired:** `RedditCollector`, `HackerNewsCollector`, and the default `GitHubCollector` in server startup return `[]`; live GitHub fetching runs via `npm run manual:github` when `GITHUB_TOKEN` is set.
+* **Rule-based classification:** Events are tagged per-event using deterministic keyword rules rather than NLP/ML models (`__global__` is retained only as a derived aggregate and excluded from query joins and dashboard distributions).
 * **In-Context Rankings:** Topic rankings are computed and tie-broken in-context during pipeline processing; persistence stores scores and trend metrics, with `rank` returning `null` in current query summaries.
 * **Authentication:** API endpoints currently operate without authentication tokens.
 
